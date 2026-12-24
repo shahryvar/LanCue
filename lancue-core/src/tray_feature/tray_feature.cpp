@@ -47,7 +47,7 @@ bool TrayFeature::start() {
 
     // The anchor is read when the action fires: the cursor is then on the
     // menu item, right next to the tray icon.
-    QObject::connect(m_openAction, &QAction::triggered, m_menu.get(), [this]() {
+    QObject::connect(m_openAction, &QAction::triggered, m_menu.get(), []() {
         launchSettings(QCursor::pos());
     });
     QObject::connect(m_quitAction, &QAction::triggered, qApp, &QCoreApplication::quit);

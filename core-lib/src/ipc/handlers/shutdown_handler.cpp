@@ -4,6 +4,7 @@
 #include <QTimer>
 
 #include "corelib/ipc/message_types.h"
+#include "corelib/logging/logger.h"
 
 namespace lancue::ipc::handlers {
 
@@ -22,6 +23,7 @@ void registerShutdownHandler(Dispatcher& dispatcher) {
         // write it just queued) unwinds, same idea as Dispatcher's own
         // "never a nested event loop, always defer through the running
         // one" rule (see dispatcher.h).
+        logInfo(QStringLiteral("Shutdown requested over IPC."));
         QTimer::singleShot(0, qApp, &QCoreApplication::quit);
     });
 }

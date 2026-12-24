@@ -71,6 +71,8 @@ bool FollowerFeature::start() {
             } else {
                 m_followerWindow->hideFollower();
             }
+        } else if (event.data.toString() == QString::fromUtf8(settings::kFieldAppThemeMode)) {
+            m_followerWindow->setThemeMode(ui::fromCode(m_settingsManager.current().appThemeMode));
         }
     });
 

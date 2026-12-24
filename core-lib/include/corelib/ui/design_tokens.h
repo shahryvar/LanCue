@@ -60,6 +60,26 @@ inline constexpr Colors kDark{
     0x66758F,
 };
 
+// The toast and the cursor label float over other apps' content, so they have
+// their own small color set. Opacities are separate because Rgb has no alpha.
+struct TransientColors {
+    Rgb cardBackground;
+    Rgb cardBorder;
+    double cardBorderOpacity;
+    Rgb text;
+    double secondaryTextOpacity;
+    double closeGlyphOpacity;
+    Rgb closeHover;
+    double closeHoverOpacity;
+    // Used when a layout has no color of its own.
+    Rgb defaultAccent;
+};
+
+inline constexpr TransientColors kTransientLight{0xF5F7FA, 0xE5E7EB, 1.0,  0x111827, 0.62,
+                                                 0.45,     0x000000, 0.07, 0x2563EB};
+inline constexpr TransientColors kTransientDark{0x0F172A, 0xFFFFFF, 0.08, 0xE5E7EB, 0.68,
+                                                0.55,     0xFFFFFF, 0.086, 0x047857};
+
 // Disabled controls draw at this opacity (text at 55% is about 3:1 or
 // better on the card in both themes; 40% was measured at 2.53).
 inline constexpr double kDisabledOpacity = 0.55;

@@ -16,10 +16,9 @@ enum class GlassBackdrop {
 // wants glass in unpainted). The blur is done by the compositor itself; the
 // app does no pixel work for it. `nativeWindowId` is QWidget::winId().
 //
-// Windows only for now: Acrylic on Windows 11 22H2+, plain blur-behind on
+// Windows only: Acrylic on Windows 11 22H2+, plain blur-behind on
 // older versions. Everywhere else, and when the environment variable
-// LANCUE_NO_GLASS is set, this returns None. (macOS needs an NSVisualEffectView
-// and KDE needs KWindowSystem; both are Phase 10 work.)
+// LANCUE_NO_GLASS is set, this returns None and windows paint themselves opaque.
 GlassBackdrop enableWindowGlass(std::uintptr_t nativeWindowId, bool darkTheme);
 
 } // namespace lancue::ui

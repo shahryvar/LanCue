@@ -188,6 +188,10 @@ int main(int argc, char* argv[]) {
     lancue::logInfo(QStringLiteral("lancue-core ready"));
     const int exitCode = app.exec();
 
+    // These two lines tell a daemon that never leaves its event loop apart from
+    // one that hangs while tearing down.
+    lancue::logInfo(QStringLiteral("lancue-core: event loop finished, stopping features."));
     featureRegistry.stopAll();
+    lancue::logInfo(QStringLiteral("lancue-core: features stopped."));
     return exitCode;
 }

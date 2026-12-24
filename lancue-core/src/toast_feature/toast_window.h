@@ -2,8 +2,11 @@
 
 #include <QAbstractButton>
 #include <QColor>
+#include <QPointer>
+#include <QScreen>
 #include <QWidget>
 
+#include "lancueui/theme.h"
 #include "corelib/i18n/language.h"
 #include "corelib/ui/app_theme_mode.h"
 #include "corelib/ui/toast_position.h"
@@ -71,6 +74,9 @@ public:
     // fade-out — used to avoid showing a duplicate toast.
     bool isShowingToast() const;
 
+    // Applies a new theme setting, redrawing a toast that is on screen.
+    void setThemeMode(ui::AppThemeMode mode);
+
     // Updates the auto-dismiss timer on an already-visible toast without
     // restarting it. No-op if nothing's showing.
     void updateDuration(int durationMs);
@@ -82,6 +88,7 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
+    void render();
     void applyContent(const QString& titleText, const QString& subtitleText, const QString& layoutId,
                        i18n::AppLanguage language, bool dark, const QColor& accentColorOverride, qreal cardOpacity);
     void applyMetricsAndPosition(QScreen* screen);
@@ -110,6 +117,15 @@ private:
     QColor m_cardBackground;
     QColor m_cardBorder;
     QColor m_badgeAccent;
+
+    // What the current toast was shown with, kept to redraw it on a theme change.
+    ThemeManager m_theme;
+    QString m_titleText;
+    QString m_layoutId;
+    i18n::AppLanguage m_language = i18n::AppLanguage::English;
+    QColor m_accentOverride;
+    qreal m_cardOpacity = 0.85;
+    QPointer<QScreen> m_targetScreen;
 };
 
 } // namespace lancue::ui

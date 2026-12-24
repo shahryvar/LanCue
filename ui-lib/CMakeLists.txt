@@ -9,8 +9,8 @@
 
 find_package(Qt6 CONFIG REQUIRED COMPONENTS Core Gui Widgets)
 
-# Compositor backdrop (glass): a real implementation on Windows, a stub that
-# says "none" elsewhere until Phase 10 adds macOS and KDE.
+# Compositor backdrop (glass): Windows only. Elsewhere the stub says "none" and
+# windows paint an opaque surface.
 if(WIN32)
     set(LANCUE_GLASS_SOURCE src/glass_windows.cpp)
 else()

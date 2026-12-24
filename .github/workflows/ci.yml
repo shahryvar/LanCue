@@ -282,9 +282,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # AppDataLocation is the roaming profile on Windows. Remove any log
+          # left by the ctest step so only this run is checked.
+          $logPath = Join-Path $env:APPDATA "lancue-core\logs\lancue-core.log"
+          Remove-Item $logPath -ErrorAction SilentlyContinue
           $proc = Start-Process -FilePath ".\build\windows-x64-relwithdebinfo\bin\lancue-core.exe" -PassThru
           Start-Sleep -Seconds 5
-          $logPath = Join-Path $env:LOCALAPPDATA "lancue-core\logs\lancue-core.log"
           if (-not (Test-Path $logPath)) {
             Write-Host "::error::No log file at $logPath — lancue-core may not have started at all under this runner's session."
             Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue

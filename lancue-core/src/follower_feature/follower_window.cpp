@@ -11,7 +11,6 @@
 #include <QPen>
 #include <QPropertyAnimation>
 #include <QScreen>
-#include <QStyleHints>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -78,32 +77,6 @@ void FollowerCard::paintEvent(QPaintEvent* /*event*/) {
 
 namespace {
 
-bool isDarkModeActive() {
-    return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-}
-
-// Mirrors ToastWindow's own resolveDarkMode() exactly (same three-value
-// AppThemeMode semantics, same single settings.appThemeMode source via
-// FollowerFeature) — duplicated rather than shared, since the two
-// windows' full palettes differ enough (this one has no icon-badge or
-// close-button colors at all) that a shared struct would carry mostly-
-// unused fields either way. A real shared theming module is a
-// reasonable Phase 9/10 (Visual Polish) refactor once a third consumer
-// needs the same colors, not before (§4.3). Both windows reading the
-// same settings.appThemeMode is what actually keeps them in lockstep —
-// see FollowerFeature's own comment.
-bool resolveDarkMode(ui::AppThemeMode mode) {
-    switch (mode) {
-        case ui::AppThemeMode::Light:
-            return false;
-        case ui::AppThemeMode::Dark:
-            return true;
-        case ui::AppThemeMode::Auto:
-        default:
-            return isDarkModeActive();
-    }
-}
-
 struct FollowerPalette {
     QColor cardBackground;
     QColor cardBorder;
@@ -122,16 +95,11 @@ struct FollowerPalette {
 // `accentColorOverride` is valid) no matter how transparent the user
 // has set the background.
 FollowerPalette paletteFor(bool dark, qreal cardOpacity, const QColor& accentColorOverride) {
+    const tokens::TransientColors& c = dark ? tokens::kTransientDark : tokens::kTransientLight;
     FollowerPalette p;
-    if (dark) {
-        p.cardBackground = QColor(QStringLiteral("#0F172A"));
-        p.cardBorder = accentColorOverride.isValid() ? accentColorOverride : QColor(QStringLiteral("#047857"));
-        p.text = QColor(QStringLiteral("#E5E7EB"));
-    } else {
-        p.cardBackground = QColor(QStringLiteral("#F5F7FA"));
-        p.cardBorder = accentColorOverride.isValid() ? accentColorOverride : QColor(QStringLiteral("#2563EB"));
-        p.text = QColor(QStringLiteral("#111827"));
-    }
+    p.cardBackground = toQColor(c.cardBackground);
+    p.cardBorder = accentColorOverride.isValid() ? accentColorOverride : toQColor(c.defaultAccent);
+    p.text = toQColor(c.text);
     p.cardBackground.setAlphaF(static_cast<float>(std::clamp(cardOpacity, 0.0, 1.0)));
     return p;
 }
@@ -230,12 +198,15 @@ FollowerWindow::FollowerWindow(QWidget* parent) : QWidget(parent) {
     connect(m_hideTimer, &QTimer::timeout, this, &FollowerWindow::hideFollower);
 
     setWindowOpacity(0.0);
+
+    // Same reason as in ToastWindow: a permanent label must follow the theme.
+    connect(&m_theme, &ThemeManager::changed, this, &FollowerWindow::applyPalette);
 }
 
 void FollowerWindow::showFollowing(const QString& badgeCode, i18n::AppLanguage language, const QPoint& globalPos,
                                     int durationMs, ui::AppThemeMode themeMode, qreal cardOpacity,
                                     const QColor& accentColorOverride) {
-    m_dark = resolveDarkMode(themeMode);
+    m_theme.setMode(themeMode);
     m_cardOpacity = cardOpacity;
     m_accentColorOverride = accentColorOverride;
 
@@ -327,7 +298,7 @@ void FollowerWindow::applyMetricsForScreen(const QScreen* targetScreen) {
 }
 
 void FollowerWindow::applyPalette() {
-    const FollowerPalette palette = paletteFor(m_dark, m_cardOpacity, m_accentColorOverride);
+    const FollowerPalette palette = paletteFor(m_theme.isDark(), m_cardOpacity, m_accentColorOverride);
 
     m_label->setStyleSheet(QStringLiteral("color: %1;").arg(palette.text.name(QColor::HexArgb)));
 
@@ -401,6 +372,10 @@ void FollowerWindow::beginFadeOut() {
         m_showing = false;
     });
     m_fadeAnimation->start();
+}
+
+void FollowerWindow::setThemeMode(ui::AppThemeMode mode) {
+    m_theme.setMode(mode);
 }
 
 void FollowerWindow::hideFollower() {

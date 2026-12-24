@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QWidget>
 
+#include "lancueui/theme.h"
 #include "corelib/i18n/language.h"
 #include "corelib/ui/app_theme_mode.h"
 
@@ -100,6 +101,9 @@ public:
     // metrics unconditionally; this only does when it actually has to).
     void updatePosition(const QPoint& globalPos);
 
+    // Applies a new theme setting, recoloring a label that is on screen.
+    void setThemeMode(ui::AppThemeMode mode);
+
     // Fades out and hides if visible; no-op otherwise.
     void hideFollower();
 
@@ -139,7 +143,7 @@ private:
     // mid-show, only the metrics do, so they're cached rather than
     // threaded through every internal call that might touch the
     // rendering).
-    bool m_dark = false;
+    ThemeManager m_theme;
     qreal m_cardOpacity = 0.85;
     QColor m_accentColorOverride;
 };

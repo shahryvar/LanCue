@@ -87,6 +87,12 @@ bool ToastFeature::start() {
                     window->dismiss();
                 }
             }
+        } else if (event.data.toString() == QString::fromUtf8(settings::kFieldAppThemeMode)) {
+            const ui::AppThemeMode mode =
+                ui::fromCode(m_settingsManager.current().appThemeMode, ui::AppThemeMode::Auto);
+            for (const auto& window : m_toastWindows) {
+                window->setThemeMode(mode);
+            }
         }
     });
 

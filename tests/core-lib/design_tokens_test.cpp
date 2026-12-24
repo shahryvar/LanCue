@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "corelib/ui/design_tokens.h"
+#include "corelib/ui/layout_color_palette.h"
 
 using namespace lancue::ui::tokens;
 
@@ -90,4 +91,22 @@ TEST_CASE("densityForClientHeight picks the spec's density per client height", "
     CHECK(densityForClientHeight(617) == Density::Compact);
     CHECK(densityForClientHeight(511) == Density::Tight);
     CHECK(densityForClientHeight(401) == Density::Tight);
+}
+
+TEST_CASE("toast and cursor label stay readable", "[tokens][contrast]") {
+    using namespace lancue::ui;
+
+    // White badge letters on every layout color and both default accents.
+    for (int i = kLayoutColorSwatchMin; i <= kLayoutColorSwatchMax; ++i) {
+        const auto rgb = static_cast<tokens::Rgb>(layoutColorSwatchHex(i).mid(1).toUInt(nullptr, 16));
+        CHECK(tokens::contrastRatio(0xFFFFFF, rgb) >= 4.5);
+    }
+
+    // Title text at the lowest allowed opacity, over the worst desktop colors.
+    for (const tokens::TransientColors& c : {tokens::kTransientLight, tokens::kTransientDark}) {
+        CHECK(tokens::contrastRatio(0xFFFFFF, c.defaultAccent) >= 4.5);
+        for (const tokens::Rgb desktop : {tokens::Rgb{0x000000}, tokens::Rgb{0xFFFFFF}}) {
+            CHECK(tokens::contrastRatio(c.text, tokens::blend(c.cardBackground, desktop, 0.65)) >= 4.5);
+        }
+    }
 }

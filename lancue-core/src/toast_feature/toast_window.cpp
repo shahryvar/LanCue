@@ -12,7 +12,6 @@
 #include <QSizePolicy>
 #include <QStyle>
 #include <QStyleOption>
-#include <QStyleHints>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -68,10 +67,7 @@ private:
     bool m_onRightEdge = false;
 };
 
-// Follows the OS light/dark setting via QStyleHints::colorScheme() —
-// there's no in-app theme toggle yet (that'll be a Phase 9/10 thing).
-// Colors are Mahdi's own palette (2026-08-28), one set per theme.
-struct TogglePalette {
+struct ToastPalette {
     QColor cardBackground;
     QColor cardBorder;
     QColor titleText;
@@ -81,47 +77,23 @@ struct TogglePalette {
     QColor closeHoverBackground;
 };
 
-TogglePalette paletteFor(bool dark) {
-    TogglePalette p;
-    if (dark) {
-        p.cardBackground = QColor(QStringLiteral("#0F172A"));
-        p.cardBorder = QColor(255, 255, 255, 20);
-        p.titleText = QColor(QStringLiteral("#E5E7EB"));
-        p.subtitleText = QColor(QStringLiteral("#E5E7EB"));
-        p.subtitleText.setAlphaF(0.68f);
-        p.iconAccent = QColor(QStringLiteral("#047857"));
-        p.closeGlyph = QColor(QStringLiteral("#E5E7EB"));
-        p.closeGlyph.setAlphaF(0.55f);
-        p.closeHoverBackground = QColor(255, 255, 255, 22);
-    } else {
-        p.cardBackground = QColor(QStringLiteral("#F5F7FA"));
-        p.cardBorder = QColor(QStringLiteral("#E5E7EB"));
-        p.titleText = QColor(QStringLiteral("#111827"));
-        p.subtitleText = QColor(QStringLiteral("#111827"));
-        p.subtitleText.setAlphaF(0.62f);
-        p.iconAccent = QColor(QStringLiteral("#2563EB"));
-        p.closeGlyph = QColor(QStringLiteral("#111827"));
-        p.closeGlyph.setAlphaF(0.45f);
-        p.closeHoverBackground = QColor(0, 0, 0, 18);
-    }
+QColor withOpacity(tokens::Rgb rgb, double opacity) {
+    QColor color = toQColor(rgb);
+    color.setAlphaF(static_cast<float>(opacity));
+    return color;
+}
+
+ToastPalette paletteFor(bool dark) {
+    const tokens::TransientColors& c = dark ? tokens::kTransientDark : tokens::kTransientLight;
+    ToastPalette p;
+    p.cardBackground = toQColor(c.cardBackground);
+    p.cardBorder = withOpacity(c.cardBorder, c.cardBorderOpacity);
+    p.titleText = toQColor(c.text);
+    p.subtitleText = withOpacity(c.text, c.secondaryTextOpacity);
+    p.iconAccent = toQColor(c.defaultAccent);
+    p.closeGlyph = withOpacity(c.text, c.closeGlyphOpacity);
+    p.closeHoverBackground = withOpacity(c.closeHover, c.closeHoverOpacity);
     return p;
-}
-
-bool isDarkModeActive() {
-    return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-}
-
-// Auto reads the OS; Light/Dark force it regardless.
-bool resolveDarkMode(ui::AppThemeMode mode) {
-    switch (mode) {
-        case ui::AppThemeMode::Light:
-            return false;
-        case ui::AppThemeMode::Dark:
-            return true;
-        case ui::AppThemeMode::Auto:
-        default:
-            return isDarkModeActive();
-    }
 }
 
 // Sizes are picked per size class (Compact/Regular) and handed to Qt as
@@ -294,12 +266,20 @@ ToastWindow::ToastWindow(QWidget* parent) : QWidget(parent) {
     connect(m_dismissTimer, &QTimer::timeout, this, &ToastWindow::dismiss);
 
     setWindowOpacity(0.0);
+
+    // Covers both a new theme setting and, in Auto, the OS switching while
+    // the toast is up (a permanent one would otherwise keep the old colors).
+    connect(&m_theme, &ThemeManager::changed, this, [this]() {
+        if (m_showing) {
+            render();
+        }
+    });
 }
 
 void ToastWindow::applyContent(const QString& titleText, const QString& subtitleText, const QString& layoutId,
                                 i18n::AppLanguage language, bool dark, const QColor& accentColorOverride,
                                 qreal cardOpacity) {
-    TogglePalette palette = paletteFor(dark);
+    ToastPalette palette = paletteFor(dark);
     palette.cardBackground.setAlphaF(static_cast<float>(std::clamp(cardOpacity, 0.0, 1.0)));
     const auto direction = i18n::directionFor(language);
     const bool rtl = direction == i18n::LayoutDirection::RightToLeft;
@@ -491,20 +471,18 @@ void ToastWindow::beginFadeOut() {
 void ToastWindow::showToast(const QString& titleText, const QString& layoutId, i18n::AppLanguage language,
                              int durationMs, QScreen* screen, ui::ToastPosition position,
                              const QColor& accentColorOverride, qreal cardOpacity, ui::AppThemeMode themeMode) {
-    const bool dark = resolveDarkMode(themeMode);
+    // Set before m_showing, so a mode change here doesn't render twice.
+    m_showing = false;
+    m_theme.setMode(themeMode);
 
-    const QFont::StyleStrategy strategy = QFont::PreferAntialias;
-    QFont titleFont(titleFontFamily(language));
-    titleFont.setStyleStrategy(strategy);
-    QFont subtitleFont(bodyFontFamily(language));
-    subtitleFont.setStyleStrategy(strategy);
-    m_titleLabel->setFont(titleFont);
-    m_subtitleLabel->setFont(subtitleFont);
-
-    applyContent(titleText, i18n::toastLayoutChangedText(language), layoutId, language, dark, accentColorOverride,
-                 cardOpacity);
-    m_position = position; // read by applyMetricsAndPosition() below
-    applyMetricsAndPosition(screen);
+    m_titleText = titleText;
+    m_layoutId = layoutId;
+    m_language = language;
+    m_accentOverride = accentColorOverride;
+    m_cardOpacity = cardOpacity;
+    m_targetScreen = screen;
+    m_position = position;
+    render();
 
     m_currentDurationMs = durationMs;
     m_showing = true;
@@ -514,6 +492,24 @@ void ToastWindow::showToast(const QString& titleText, const QString& layoutId, i
     raise();
     beginFadeIn();
     startDismissTimer(durationMs);
+}
+
+void ToastWindow::render() {
+    const QFont::StyleStrategy strategy = QFont::PreferAntialias;
+    QFont titleFont(titleFontFamily(m_language));
+    titleFont.setStyleStrategy(strategy);
+    QFont subtitleFont(bodyFontFamily(m_language));
+    subtitleFont.setStyleStrategy(strategy);
+    m_titleLabel->setFont(titleFont);
+    m_subtitleLabel->setFont(subtitleFont);
+
+    applyContent(m_titleText, i18n::toastLayoutChangedText(m_language), m_layoutId, m_language, m_theme.isDark(),
+                 m_accentOverride, m_cardOpacity);
+    applyMetricsAndPosition(m_targetScreen);
+}
+
+void ToastWindow::setThemeMode(ui::AppThemeMode mode) {
+    m_theme.setMode(mode);
 }
 
 void ToastWindow::dismiss() {
