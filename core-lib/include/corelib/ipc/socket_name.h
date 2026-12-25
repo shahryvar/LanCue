@@ -12,4 +12,9 @@ namespace lancue::ipc {
 // macOS/Linux, so no per-OS branching is needed here.
 QString socketName();
 
+// lancue-settings listens here. It takes one line: "x,y" or "" to come to the
+// front, or kSettingsQuitCommand to save and exit.
+inline constexpr const char* kSettingsActivationName = "lancue-settings-activate";
+inline constexpr const char* kSettingsQuitCommand = "quit";
+
 } // namespace lancue::ipc

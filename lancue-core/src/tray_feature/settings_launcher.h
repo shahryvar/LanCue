@@ -18,6 +18,10 @@ QString resolveSettingsExecutable();
 // the user clicked — the settings window opens near the taskbar edge closest
 // to it. If a settings window is already open, the new process hands the
 // anchor to it and exits, so repeated clicks never stack windows.
+// Asks a running settings window to save and close. Does nothing if there is
+// none.
+void requestSettingsQuit();
+
 bool launchSettings(const std::optional<QPoint>& anchor);
 
 } // namespace lancue

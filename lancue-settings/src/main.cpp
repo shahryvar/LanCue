@@ -94,6 +94,8 @@ int main(int argc, char* argv[]) {
         }
     });
 
+    QObject::connect(&activation, &ActivationServer::quitRequested, &client, &SettingsClient::flushAndQuit);
+
     // The window waits for the first reply so it opens already in the right
     // language and direction; if lancue-core is slow or not running, it opens
     // with defaults anyway and corrects itself when settings arrive.
@@ -105,6 +107,11 @@ int main(int argc, char* argv[]) {
     // once per run, so turning the service off from the window stays off.
     bool triedToStartCore = false;
     QObject::connect(&client, &SettingsClient::connectionStateChanged, &app, [&]() {
+        // Once connected, a lost connection means lancue-core was quit on
+        // purpose (or died): don't bring it back behind the user's back.
+        if (client.connectionState() == ConnectionState::Connected) {
+            triedToStartCore = true;
+        }
         if (!triedToStartCore && client.connectionState() == ConnectionState::Disconnected) {
             triedToStartCore = true;
             if (!startCoreProcess()) {

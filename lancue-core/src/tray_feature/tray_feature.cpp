@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QCursor>
+#include <QTimer>
 
 #include "corelib/eventbus/event_bus.h"
 #include "corelib/i18n/language.h"
@@ -10,6 +11,10 @@
 #include "tray_feature/settings_launcher.h"
 
 namespace lancue {
+
+namespace {
+constexpr int kQuitDelayMs = 500;
+} // namespace
 
 TrayFeature::TrayFeature(EventBus& eventBus, settings::SettingsManager& settingsManager)
     : m_eventBus(eventBus), m_settingsManager(settingsManager) {}
@@ -41,16 +46,26 @@ bool TrayFeature::start() {
     m_quitAction = m_menu->addAction(QString());
 
     QObject::connect(m_notificationsAction, &QAction::triggered, m_menu.get(),
-                     [this](bool checked) { m_settingsManager.setToastEnabled(checked); });
+                     [this](bool checked) {
+                         m_settingsManager.setToastEnabled(checked);
+                         m_settingsManager.save();
+                     });
     QObject::connect(m_followerAction, &QAction::triggered, m_menu.get(),
-                     [this](bool checked) { m_settingsManager.setFollowerEnabled(checked); });
+                     [this](bool checked) {
+                         m_settingsManager.setFollowerEnabled(checked);
+                         m_settingsManager.save();
+                     });
 
     // The anchor is read when the action fires: the cursor is then on the
     // menu item, right next to the tray icon.
     QObject::connect(m_openAction, &QAction::triggered, m_menu.get(), []() {
         launchSettings(QCursor::pos());
     });
-    QObject::connect(m_quitAction, &QAction::triggered, qApp, &QCoreApplication::quit);
+    QObject::connect(m_quitAction, &QAction::triggered, m_menu.get(), []() {
+        requestSettingsQuit();
+        // Keep serving IPC for a moment so the window can save first.
+        QTimer::singleShot(kQuitDelayMs, qApp, &QCoreApplication::quit);
+    });
 
     m_tray = std::make_unique<QSystemTrayIcon>(ui::makeAppIcon());
     m_tray->setContextMenu(m_menu.get());

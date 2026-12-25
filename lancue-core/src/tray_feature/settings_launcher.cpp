@@ -3,9 +3,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QStringList>
 
+#include "corelib/ipc/socket_name.h"
 #include "corelib/logging/logger.h"
 
 namespace lancue {
@@ -30,6 +32,17 @@ QString resolveSettingsExecutable() {
 #endif
 
     return QString();
+}
+
+void requestSettingsQuit() {
+    QLocalSocket socket;
+    socket.connectToServer(QString::fromUtf8(ipc::kSettingsActivationName));
+    if (!socket.waitForConnected(500)) {
+        return;
+    }
+    socket.write(QByteArray(ipc::kSettingsQuitCommand) + '\n');
+    socket.waitForBytesWritten(500);
+    socket.disconnectFromServer();
 }
 
 bool launchSettings(const std::optional<QPoint>& anchor) {

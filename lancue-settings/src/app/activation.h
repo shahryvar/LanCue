@@ -20,6 +20,8 @@ public:
 
 signals:
     void activated(const std::optional<QPoint>& anchor);
+    // The tray's Quit: the whole app is closing.
+    void quitRequested();
 
 private:
     QLocalServer m_server;

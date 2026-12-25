@@ -4,11 +4,13 @@
 #include <QLocalSocket>
 #include <QTimer>
 
+#include "corelib/ipc/socket_name.h"
+
 namespace lancue::settings_ui {
 
 namespace {
 
-constexpr const char* kServerName = "lancue-settings-activate";
+constexpr const char* kServerName = ipc::kSettingsActivationName;
 constexpr int kHandOffTimeoutMs = 1000;
 
 QString encode(const std::optional<QPoint>& anchor) {
@@ -38,7 +40,12 @@ ActivationServer::ActivationServer(QObject* parent) : QObject(parent) {
             connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
             connect(socket, &QLocalSocket::readyRead, this, [this, socket]() {
                 if (socket->canReadLine()) {
-                    emit activated(parseAnchor(QString::fromUtf8(socket->readLine())));
+                    const QString line = QString::fromUtf8(socket->readLine()).trimmed();
+                    if (line == QLatin1String(ipc::kSettingsQuitCommand)) {
+                        emit quitRequested();
+                    } else {
+                        emit activated(parseAnchor(line));
+                    }
                     socket->disconnectFromServer();
                 }
             });
