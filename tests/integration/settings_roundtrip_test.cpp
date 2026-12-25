@@ -86,6 +86,9 @@ void shutdownAndWait(QLocalSocket& socket, QProcess& process) {
     CHECK(reply.type == lancue::ipc::kAck);
     socket.disconnectFromServer();
     REQUIRE(process.waitForFinished(3000));
+    // A crash while exiting also "finishes" the process.
+    CHECK(process.exitStatus() == QProcess::NormalExit);
+    CHECK(process.exitCode() == 0);
 }
 
 } // namespace

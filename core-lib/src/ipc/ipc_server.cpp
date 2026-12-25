@@ -13,6 +13,15 @@ IpcServer::IpcServer(Dispatcher& dispatcher, QObject* parent)
     connect(&m_server, &QLocalServer::newConnection, this, &IpcServer::onNewConnection);
 }
 
+IpcServer::~IpcServer() {
+    // m_server deletes the sockets still connected, and a dying socket emits
+    // `disconnected`. By then m_readers is already destroyed (members go in
+    // reverse order), so the slot must not run.
+    for (QLocalSocket* socket : m_server.findChildren<QLocalSocket*>()) {
+        socket->disconnect(this);
+    }
+}
+
 bool IpcServer::start() {
     // A previous crashed instance can leave a stale socket/pipe name
     // registered on some platforms; removeServer() clears that before

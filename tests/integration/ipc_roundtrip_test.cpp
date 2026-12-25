@@ -61,6 +61,10 @@ TEST_CASE("a client can Ping a real lancue-core process and get Pong back", "[in
     const std::string shutdownFrame = lancue::ipc::frameMessage(shutdown);
     socket.write(shutdownFrame.data(), static_cast<qint64>(shutdownFrame.size()));
     REQUIRE(socket.waitForReadyRead(2000));
-    socket.disconnectFromServer();
+    // Deliberately stays connected: the daemon must also exit cleanly when a
+    // client (the settings window) is still attached.
     REQUIRE(coreProcess.waitForFinished(3000));
+    // A crash while exiting also "finishes" the process.
+    CHECK(coreProcess.exitStatus() == QProcess::NormalExit);
+    CHECK(coreProcess.exitCode() == 0);
 }

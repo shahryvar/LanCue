@@ -23,6 +23,7 @@ class IpcServer : public QObject {
 
 public:
     explicit IpcServer(Dispatcher& dispatcher, QObject* parent = nullptr);
+    ~IpcServer() override;
 
     // Returns false if the server name could not be claimed. Independent
     // of SingleInstanceGuard on purpose — see the roadmap Learnings entry
